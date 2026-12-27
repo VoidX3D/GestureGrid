@@ -23,21 +23,23 @@ class Smoother:
 class Pinch:
     """Counts thumb+index pinches. Returns 2 or 3 once the series ends."""
     def __init__(self):
-        self.closed, self.count, self.last = False, 0, 0.0
+        self.closed, self.count, self.last, self.seen = False, 0, 0.0, 0.0
 
     def update(self, p, now):
         if p:
-            size = math.dist(p[0], p[9]) or 1
+            self.seen = now
+            # two palm measurements, so a tilted hand still works
+            size = max(math.dist(p[0], p[9]), 1.2 * math.dist(p[5], p[17])) or 1
             index, middle = math.dist(p[4], p[8]) / size, math.dist(p[4], p[12]) / size
-            if not self.closed and index < 0.25 and middle > 0.45:
+            if not self.closed and index < 0.3 and middle - index > 0.25:
                 self.closed, self.count, self.last = True, self.count + 1, now
-            elif self.closed and index > 0.45:
+            elif self.closed and index > 0.42:
                 self.closed, self.last = False, now
-        else:
+        elif now - self.seen > 0.3:      # forgive a few lost frames
             self.closed, self.count = False, 0
-        if self.count and not self.closed and now - self.last > 0.5:
+        if self.count and not self.closed and (self.count >= 3 or now - self.last > 0.6):
             n, self.count = self.count, 0
-            return n if n in (2, 3) else None
+            return min(n, 3) if n > 1 else None
 
 class Hold:
     """Fires once when the same label is held long enough."""

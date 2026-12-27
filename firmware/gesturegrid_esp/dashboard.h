@@ -51,7 +51,7 @@ if (scanned) {
 }
 pin.onkeydown = e => { if (e.key === 'Enter') pin.blur(); };
 pin.onchange = () => { localStorage.setItem('pin', pin.value); api('/api/status'); };
-const NAMES = ['LIGHT', 'OUTPUT 2', 'OUTPUT 3', 'OUTPUT 4'];
+const NAMES = ['LIGHT', 'FAN', 'LAMP', 'ALARM'];
 const keys = NAMES.map((n, i) => {
   const b = document.createElement('button');
   b.textContent = n;

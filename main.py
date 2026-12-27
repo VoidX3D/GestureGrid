@@ -9,6 +9,8 @@ from vision.recognizer import Recognizer
 from vision.snap import SnapDetector
 from vision.gestures import Smoother, Pinch, Hold, Poses, shape
 
+NAMES = ["LIGHT", "FAN", "LAMP", "ALARM"]
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--esp", help="ESP address, normally 192.168.4.1")
@@ -42,6 +44,7 @@ def main():
     print(cli.paint("90", "  Click the video window, then press Q to quit.\n"))
     seen, ai_fps, last_error = 0.0, 0.0, ""
     prev = time.monotonic()
+    shown = list(light.states)
     smooth, pinch, hold, poses = Smoother(), Pinch(), Hold(), Poses()
     record, samples, pending = None, [], None
     note, until = "", 0.0
@@ -78,7 +81,10 @@ def main():
                 else:
                     if snap.update(raw, now):
                         pending = stamp
-                    count = pinch.update(pts, now)
+                    before = pinch.count
+                    count = pinch.update(raw, now)
+                    if pinch.count > before:
+                        say(f"PINCH {pinch.count}")
                     custom = poses.match(pts)
                     if pinch.closed or snap.armed is not None:
                         label = None
@@ -89,29 +95,29 @@ def main():
             else:
                 smooth.p = None
                 snap.reset()
-                pinch.update(None, now)
+                count = pinch.update(None, now)
 
             if pending is not None:
-                heard = use_mic and abs(mic.click - pending) < 0.35
+                heard = use_mic and abs(mic.click - pending) < 0.45
                 if heard or not use_mic:
                     if heard:
                         snap.learn(now)
                     light.toggle(0)
-                    say("SNAP: OUTPUT 1")
+                    say("SNAP -> LIGHT")
                     pending = None
-                elif now - pending > 0.35:
+                elif now - pending > 0.45:
                     say("SNAP SEEN, NOT HEARD")
                     pending = None
             if count:
                 light.toggle(count - 1)
-                say(f"{count} PINCHES: OUTPUT {count}")
+                say(f"{'DOUBLE' if count == 2 else 'TRIPLE'} PINCH -> {NAMES[count - 1]}")
             fired = hold.update(label, now)
             if fired in ("Thumb_Up", "Thumb_Down"):
                 light.set_all(fired == "Thumb_Up")
                 say("ALL ON" if fired == "Thumb_Up" else "ALL OFF")
             elif fired:
                 light.toggle(int(fired) - 1)
-                say(f"POSE: OUTPUT {fired}")
+                say(f"POSE -> {NAMES[int(fired) - 1]}")
 
             for x, y in pts or []:
                 cv2.circle(frame, (int(x), int(y)), 3, ui.MINT, -1, cv2.LINE_AA)
@@ -121,7 +127,12 @@ def main():
                 cli.event(last_error or "ESP CONNECTED")
             mic_text = f"MIC {'|' * min(12, int(mic.level * 60))}" if use_mic else "MIC OFF"
             ui.chip(view, f"cam {cam.fps:.0f}  ai {ai_fps:.0f} fps   {mic_text}", "tr", ui.MUTED, 0.5)
-            state = "  ".join(f"{i + 1}:{'ON' if on else 'off'}" for i, on in enumerate(light.states))
+            current = list(light.states)
+            for i, on in enumerate(current):     # includes phone changes
+                if on != shown[i]:
+                    cli.event(f"{NAMES[i]} is now {'ON' if on else 'OFF'}")
+            shown = current
+            state = "  ".join(f"{n}:{'ON' if on else 'off'}" for n, on in zip(NAMES, current))
             ui.chip(view, light.error or state, "tl", ui.AMBER)
             bottom = (f"SHOW POSE {record}  {len(samples)}/30" if record else note if now < until
                       else f"HOLD {int(hold.progress * 100)}%" if hold.progress else "READY")

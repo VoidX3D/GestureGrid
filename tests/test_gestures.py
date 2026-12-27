@@ -4,7 +4,7 @@ from vision.gestures import Pinch, Hold, Poses, shape
 
 def hand(index):
     p = [(0, 0)] * 21
-    p[9], p[4], p[8], p[12] = (0, -100), (-40, -80), index, (20, -200)
+    p[5], p[17], p[9], p[4], p[8], p[12] = (20, -90), (-40, -80), (0, -100), (-40, -80), index, (20, -200)
     return p
 
 SHUT, OPEN = hand((-35, -85)), hand((0, -190))
@@ -12,10 +12,12 @@ SHUT, OPEN = hand((-35, -85)), hand((0, -190))
 class GestureTest(unittest.TestCase):
     def test_pinch_count(self):
         for n in (2, 3):
-            d, t = Pinch(), 0.0
+            d, t, out = Pinch(), 0.0, []
             for _ in range(n):
-                d.update(SHUT, t); d.update(OPEN, t + 0.1); t += 0.25
-            self.assertEqual(d.update(OPEN, t + 0.6), n)
+                out += [d.update(SHUT, t), d.update(OPEN, t + 0.1)]
+                t += 0.25
+            out.append(d.update(OPEN, t + 0.7))
+            self.assertEqual([x for x in out if x], [n])
 
     def test_hold_fires_once(self):
         h = Hold()
