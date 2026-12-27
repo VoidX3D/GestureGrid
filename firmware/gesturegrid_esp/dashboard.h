@@ -26,11 +26,18 @@ button{width:100%;height:clamp(130px,22vh,180px);font-size:34px}
 #pin:focus{border-color:#91f2b4;box-shadow:0 0 0 4px rgba(145,242,180,.15)}
 #msg{margin:10px 0 0;font-size:13px;color:var(--muted)}
 @media(max-width:420px){.controls{grid-template-columns:1fr}button{height:120px}}
+.controls{margin:24px auto 0;width:min(100%,600px);grid-template-columns:1fr 1fr}
+button{height:120px;font-size:22px}
+.controls button.active{color:#07120b;background:linear-gradient(145deg,#b1ffc8,#3ac97a)}
+.all{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(100%,600px);margin:14px auto auto}
+.all button{height:64px;font-size:16px;color:var(--text)}
+@media(max-width:420px){.controls{grid-template-columns:1fr 1fr}button{height:100px}}
 </style></head><body>
 <h1>GESTUREGRID</h1>
 <input id="pin" type="password" inputmode="numeric" placeholder="ENTER PIN" aria-label="PIN" autocomplete="off">
 <p id="msg" role="status">Enter PIN to unlock</p>
-<div class="controls"><button class="on">ON</button><button class="off">OFF</button></div>
+<div class="controls"></div>
+<div class="all"><button data-all="1">ALL ON</button><button data-all="0">ALL OFF</button></div>
 <footer><span id="dot"></span>Clients <strong id="clients">0</strong></footer>
 <script>
 const msg = document.getElementById('msg');
@@ -44,23 +51,28 @@ if (scanned) {
 }
 pin.onkeydown = e => { if (e.key === 'Enter') pin.blur(); };
 pin.onchange = () => { localStorage.setItem('pin', pin.value); api('/api/status'); };
-const on = document.querySelector('.on'), off = document.querySelector('.off');
+const NAMES = ['LIGHT', 'OUTPUT 2', 'OUTPUT 3', 'OUTPUT 4'];
+const keys = NAMES.map((n, i) => {
+  const b = document.createElement('button');
+  b.textContent = n;
+  b.onclick = () => api('/api/toggle?ch=' + i, 'POST');
+  document.querySelector('.controls').appendChild(b);
+  return b;
+});
+document.querySelectorAll('[data-all]').forEach(b => b.onclick = () => api('/api/all?on=' + b.dataset.all, 'POST'));
 const dot = document.getElementById('dot'), clients = document.getElementById('clients');
 async function api(path, method = 'GET') {
   try {
     const r = await fetch(path, {method, headers: {'X-Pin': pin.value}});
     pin.style.borderColor = r.ok ? '#3ac97a' : '#db5148';
     msg.textContent = r.ok ? 'Unlocked' : r.status === 429 ? 'Too many tries. Wait 30 seconds' : pin.value ? 'Wrong PIN' : 'Enter PIN to unlock';
-    if (!r.ok) { on.classList.remove('active'); off.classList.remove('active'); dot.style.background = '#efd36b'; return; }
+    if (!r.ok) { keys.forEach(k => k.classList.remove('active')); dot.style.background = '#efd36b'; return; }
     const d = await r.json();
-    on.classList.toggle('active', d.connected && d.lightOn);
-    off.classList.toggle('active', d.connected && !d.lightOn);
-    dot.style.background = !d.connected ? '#efd36b' : d.lightOn ? '#91f2b4' : '#ff8178';
+    keys.forEach((k, i) => k.classList.toggle('active', !!d.states[i]));
+    dot.style.background = '#91f2b4';
     clients.textContent = d.activeClients;
   } catch { msg.textContent = 'Not connected'; dot.style.background = '#edf4ef'; clients.textContent = '—'; }
 }
-on.onclick = () => api('/api/light/on', 'POST');
-off.onclick = () => api('/api/light/off', 'POST');
 api('/api/status'); setInterval(() => api('/api/status'), 1000);
 </script></body></html>
 )HTML";

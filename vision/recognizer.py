@@ -19,6 +19,8 @@ class Recognizer:
     def read(self, frame):
         """Returns [(label, score, [(x, y), ...]), ...], one per hand."""
         h, w = frame.shape[:2]
+        if w > 640:   # smaller copy for the model; points still map to the full frame
+            frame = cv2.resize(frame, (640, h * 640 // w))
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         self.last = max(int((time.monotonic() - self.start) * 1000), self.last + 1)
         r = self.model.recognize_for_video(image, self.last)

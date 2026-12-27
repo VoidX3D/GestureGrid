@@ -14,7 +14,7 @@ FONT = cv2.FONT_HERSHEY_DUPLEX
 def open_window(name):
     # GUI_NORMAL removes the white toolbar and status bar
     cv2.namedWindow(name, cv2.WINDOW_NORMAL | cv2.WINDOW_FREERATIO | cv2.WINDOW_GUI_NORMAL)
-    cv2.resizeWindow(name, 960, 720)
+    cv2.resizeWindow(name, 960, 540)
 
 
 def chip(img, text, corner, color=TEXT, scale=0.6):
